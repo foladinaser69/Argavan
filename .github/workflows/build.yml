@@ -2,6 +2,14 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      store:
+        description: 'نوع ساخت (myket = نسخه مایکت با پرداخت درون‌برنامه‌ای، direct = نسخه عادی)'
+        type: choice
+        default: myket
+        options:
+          - myket
+          - direct
   push:
     branches: [main, master]
 
@@ -42,11 +50,63 @@ jobs:
           open(p, 'w', encoding='utf8').write(s)
           PY
 
+      - name: Store settings
+        env:
+          STORE: ${{ github.event.inputs.store || 'direct' }}
+          MYKET_KEY: ${{ vars.MYKET_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          p = 'www/index.html'
+          s = open(p, encoding='utf8').read()
+          store = os.environ.get('STORE', 'direct')
+          key = os.environ.get('MYKET_KEY', '').strip()
+          if store == 'myket':
+              if not key:
+                  raise SystemExit('ERROR: variable MYKET_KEY is not set (Settings > Secrets and variables > Actions > Variables)')
+              s = s.replace("store:''", "store:'myket'", 1)
+              s = s.replace('PASTE_MYKET_PUBLIC_KEY_HERE', key)
+          open(p, 'w', encoding='utf8').write(s)
+          print('store =', store)
+          PY
+
       - name: Create Android project
         run: |
           echo '{"appId":"com.argavan.faktor","appName":"ارغوان","webDir":"www"}' > capacitor.config.json
           npx cap add android
           npx cap sync android
+
+      - name: Add Myket billing
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/build.gradle'
+          s = open(p, encoding='utf8').read()
+          s = s.replace("google()", "google()\n        maven { url 'https://maven.myket.ir' }")
+          open(p, 'w', encoding='utf8').write(s)
+          p = 'android/app/build.gradle'
+          s = open(p, encoding='utf8').read()
+          s = s.replace("dependencies {", "dependencies {\n    implementation 'ir.myket:billing:2.2'", 1)
+          s = re.sub(r"(\n[ \t]*versionName [^\n]*)", r"\1\n        manifestPlaceholders = [marketApplicationId: 'ir.mservices.market', marketBindAddress: 'ir.mservices.market.InAppBillingService.BIND', marketPermission: 'ir.mservices.market.BILLING']", s, count=1)
+          open(p, 'w', encoding='utf8').write(s)
+          PY
+          test -f MyketPlugin.java
+          D=android/app/src/main/java/com/argavan/faktor
+          cp MyketPlugin.java $D/MyketPlugin.java
+          cat > $D/MainActivity.java <<'JAVA'
+          package com.argavan.faktor;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(MyketPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
 
       - name: Make app icon
         if: ${{ hashFiles('icon.png') != '' }}
