@@ -97,7 +97,7 @@ public class MyketPlugin extends Plugin {
             helper.launchPurchaseFlow(getActivity(), sku, (result, purchase) -> {
                 busy = false;
                 if (result.isFailure() || purchase == null) {
-                    call.reject("خرید انجام نشد: " + result.getMessage());
+                    call.reject(StoreUtil.purchaseFailMsg(result.isFailure() ? result.getMessage() : null));
                     return;
                 }
                 JSObject o = new JSObject();

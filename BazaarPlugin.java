@@ -143,7 +143,7 @@ public class BazaarPlugin extends Plugin {
                 });
                 cb.purchaseFailed(t -> {
                     busy = false;
-                    call.reject("خرید انجام نشد: " + t.getMessage());
+                    call.reject(StoreUtil.purchaseFailMsg(t.getMessage()));
                     return Unit.INSTANCE;
                 });
                 cb.failedToBeginFlow(t -> {

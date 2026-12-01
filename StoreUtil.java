@@ -13,6 +13,15 @@ final class StoreUtil {
         catch (Exception e) { return false; }
     }
 
+    /** متن یکسان خطای خرید برای مایکت و بازار */
+    static String purchaseFailMsg(String raw) {
+        String r = raw == null ? "" : raw.trim();
+        String m = r.toLowerCase();
+        if (m.contains("cancel")) return "خرید لغو شد";
+        if (m.contains("already") && m.contains("own")) return "این خرید قبلاً انجام شده است؛ گزینهٔ بازیابی خرید را بزنید";
+        return r.isEmpty() ? "خرید انجام نشد" : "خرید انجام نشد: " + r;
+    }
+
     static String installer(Context c) {
         try {
             PackageManager pm = c.getPackageManager();
