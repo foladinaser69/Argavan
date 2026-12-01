@@ -74,9 +74,9 @@ public class BazaarPlugin extends Plugin {
                 });
                 return Unit.INSTANCE;
             });
-        } catch (Exception e) {
+        } catch (Throwable e) {
             busy = false;
-            call.reject("خطا در اتصال به بازار: " + e.getMessage());
+            call.reject("خطا در اتصال به بازار: " + e.toString());
         }
     }
 
@@ -112,9 +112,9 @@ public class BazaarPlugin extends Plugin {
                 });
                 return Unit.INSTANCE;
             });
-        } catch (Exception e) {
+        } catch (Throwable e) {
             busy = false;
-            call.reject("خطا در بررسی خریدها: " + e.getMessage());
+            call.reject("خطا در بررسی خریدها: " + e.toString());
         }
     }
 
@@ -153,15 +153,15 @@ public class BazaarPlugin extends Plugin {
                 });
                 return Unit.INSTANCE;
             });
-        } catch (Exception e) {
+        } catch (Throwable e) {
             busy = false;
-            call.reject("خطا در شروع خرید: " + e.getMessage());
+            call.reject("خطا در شروع خرید: " + e.toString());
         }
     }
 
     @Override
     protected void handleOnDestroy() {
-        try { if (connection != null) connection.disconnect(); } catch (Exception ignored) { }
+        try { if (connection != null) connection.disconnect(); } catch (Throwable ignored) { }
         connection = null;
         payment = null;
         ready = false;

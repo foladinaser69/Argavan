@@ -55,9 +55,9 @@ public class MyketPlugin extends Plugin {
                     call.reject("اتصال به مایکت ناموفق بود: " + result.getMessage());
                 }
             });
-        } catch (Exception e) {
+        } catch (Throwable e) {
             busy = false;
-            call.reject("خطا در اتصال به مایکت: " + e.getMessage());
+            call.reject("خطا در اتصال به مایکت: " + e.toString());
         }
     }
 
@@ -80,9 +80,9 @@ public class MyketPlugin extends Plugin {
                 if (p != null) o.put("orderId", p.getOrderId());
                 call.resolve(o);
             });
-        } catch (Exception e) {
+        } catch (Throwable e) {
             busy = false;
-            call.reject("خطا در بررسی خریدها: " + e.getMessage());
+            call.reject("خطا در بررسی خریدها: " + e.toString());
         }
     }
 
@@ -105,9 +105,9 @@ public class MyketPlugin extends Plugin {
                 o.put("orderId", purchase.getOrderId());
                 call.resolve(o);
             }, payload);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             busy = false;
-            call.reject("خطا در شروع خرید: " + e.getMessage());
+            call.reject("خطا در شروع خرید: " + e.toString());
         }
     }
 
@@ -121,7 +121,7 @@ public class MyketPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        try { if (helper != null) helper.dispose(); } catch (Exception ignored) { }
+        try { if (helper != null) helper.dispose(); } catch (Throwable ignored) { }
         helper = null;
         ready = false;
         busy = false;
