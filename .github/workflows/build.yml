@@ -203,12 +203,16 @@ jobs:
                       if (!f.exists()) return;
                       byte[] b = new byte[(int) f.length()];
                       try (FileInputStream in = new FileInputStream(f)) { in.read(b); }
-                      String text = new String(b, "UTF-8");
-                      if (text.length() > 3500) text = text.substring(0, 3500);
+                      final String full = new String(b, "UTF-8");
+                      final String shown = full.length() > 3500 ? full.substring(0, 3500) : full;
                       new AlertDialog.Builder(this)
                           .setTitle("Last crash log")
-                          .setMessage(text)
+                          .setMessage(shown)
                           .setCancelable(false)
+                          .setNeutralButton("Copy", (d, w) -> {
+                              android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                              if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", full));
+                          })
                           .setPositiveButton("OK", (d, w) -> f.delete())
                           .show();
                   } catch (Throwable ignored) { }
