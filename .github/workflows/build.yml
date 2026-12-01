@@ -121,6 +121,31 @@ jobs:
           if removed == 0:
               raise SystemExit('ERROR: no duplicate billing classes found inside Myket AAR (nothing was removed)')
           print('removed', removed, 'duplicate class files from Myket AAR ->', out)
+          import re
+          deps = []
+          try:
+              preq = urllib.request.Request(url[:-4] + '.pom', headers={'User-Agent': 'Mozilla/5.0'})
+              pom = urllib.request.urlopen(preq, timeout=60).read().decode('utf8')
+              for m in re.finditer(r'<dependency>(.*?)</dependency>', pom, re.S):
+                  blk = m.group(1)
+                  g = re.search(r'<groupId>(.*?)</groupId>', blk)
+                  a = re.search(r'<artifactId>(.*?)</artifactId>', blk)
+                  v = re.search(r'<version>(.*?)</version>', blk)
+                  sc = re.search(r'<scope>(.*?)</scope>', blk)
+                  if not (g and a and v):
+                      continue
+                  if sc and sc.group(1).strip() not in ('compile', 'runtime'):
+                      continue
+                  ver = v.group(1).strip()
+                  if '$' in ver:
+                      continue
+                  deps.append(g.group(1).strip() + ':' + a.group(1).strip() + ':' + ver)
+          except Exception as e:
+              print('WARN: could not read Myket POM:', e)
+          if not any(d.startswith('com.squareup.okhttp3:okhttp:') for d in deps):
+              deps.append('com.squareup.okhttp3:okhttp:4.12.0')
+          open('android/app/libs/myket-deps.txt', 'w', encoding='utf8').write('\n'.join(deps))
+          print('Myket transitive deps:', deps)
           PY
 
       - name: Add store billing
@@ -142,6 +167,9 @@ jobs:
           s = open(p, encoding='utf8').read()
           myket_dep = "implementation files('libs/myket-billing-2.2-stripped.aar')" if bazaar else "implementation 'ir.myket:billing:2.2'"
           deps = "dependencies {\n    " + myket_dep
+          if bazaar:
+              for line in open('android/app/libs/myket-deps.txt', encoding='utf8').read().split():
+                  deps += "\n    implementation '" + line + "'"
           if bazaar:
               deps += "\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')"
               deps += "\n    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'"
