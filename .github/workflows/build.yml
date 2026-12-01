@@ -4,12 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       store:
-        description: 'نوع ساخت (myket = نسخه مایکت با پرداخت درون‌برنامه‌ای، direct = نسخه عادی)'
+        description: 'نوع ساخت (both = یک APK برای مایکت و بازار، myket، bazaar، direct = نسخه عادی بدون پرداخت فروشگاهی)'
         type: choice
-        default: myket
+        default: both
         options:
+          - both
           - myket
+          - bazaar
           - direct
+
   push:
     branches: [main, master]
 
@@ -54,20 +57,32 @@ jobs:
         env:
           STORE: ${{ github.event.inputs.store || 'direct' }}
           MYKET_KEY: ${{ vars.MYKET_KEY }}
+          BAZAAR_KEY: ${{ vars.BAZAAR_KEY }}
         run: |
           python3 - <<'PY'
           import os
           p = 'www/index.html'
           s = open(p, encoding='utf8').read()
           store = os.environ.get('STORE', 'direct')
-          key = os.environ.get('MYKET_KEY', '').strip()
-          if store == 'myket':
-              if not key:
-                  raise SystemExit('ERROR: variable MYKET_KEY is not set (Settings > Secrets and variables > Actions > Variables)')
-              s = s.replace("store:''", "store:'myket'", 1)
-              s = s.replace('PASTE_MYKET_PUBLIC_KEY_HERE', key)
+          mk = os.environ.get('MYKET_KEY', '').strip()
+          bz = os.environ.get('BAZAAR_KEY', '').strip()
+          want = {'myket': ['myket'], 'bazaar': ['bazaar'], 'both': ['myket', 'bazaar']}.get(store, [])
+          if 'myket' in want and not mk:
+              raise SystemExit('ERROR: variable MYKET_KEY is not set (Settings > Secrets and variables > Actions > Variables)')
+          if 'bazaar' in want and not bz:
+              raise SystemExit('ERROR: variable BAZAAR_KEY is not set (Settings > Secrets and variables > Actions > Variables)')
+          old = "stores:['myket','bazaar']"
+          if old not in s:
+              raise SystemExit('ERROR: index.html is old (stores list not found) - upload the new index.html')
+          s = s.replace(old, 'stores:[' + ','.join("'" + x + "'" for x in want) + ']', 1)
+          if store in ('myket', 'bazaar'):
+              s = s.replace("store:''", "store:'" + store + "'", 1)
+          if mk:
+              s = s.replace('PASTE_MYKET_PUBLIC_KEY_HERE', mk)
+          if bz:
+              s = s.replace('PASTE_BAZAAR_PUBLIC_KEY_HERE', bz)
           open(p, 'w', encoding='utf8').write(s)
-          print('store =', store)
+          print('store =', store, 'stores =', want)
           PY
 
       - name: Create Android project
@@ -76,24 +91,49 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Add Myket billing
+      - name: Add store billing
+        env:
+          STORE: ${{ github.event.inputs.store || 'direct' }}
         run: |
           python3 - <<'PY'
-          import re
+          import os, re
+          store = os.environ.get('STORE', 'direct')
+          bazaar = store in ('bazaar', 'both')
           p = 'android/build.gradle'
           s = open(p, encoding='utf8').read()
-          s = s.replace("google()", "google()\n        maven { url 'https://maven.myket.ir' }")
+          repos = "google()\n        maven { url 'https://maven.myket.ir' }"
+          if bazaar:
+              repos += "\n        maven { url 'https://jitpack.io' }"
+          s = s.replace("google()", repos)
           open(p, 'w', encoding='utf8').write(s)
           p = 'android/app/build.gradle'
           s = open(p, encoding='utf8').read()
-          s = s.replace("dependencies {", "dependencies {\n    implementation 'ir.myket:billing:2.2'", 1)
+          deps = "dependencies {\n    implementation 'ir.myket:billing:2.2'"
+          if bazaar:
+              deps += "\n    implementation 'com.github.cafebazaar.Poolakey:poolakey:2.2.0'"
+          s = s.replace("dependencies {", deps, 1)
           s = re.sub(r"(\n[ \t]*versionName [^\n]*)", r"\1\n        manifestPlaceholders = [marketApplicationId: 'ir.mservices.market', marketBindAddress: 'ir.mservices.market.InAppBillingService.BIND', marketPermission: 'ir.mservices.market.BILLING']", s, count=1)
           open(p, 'w', encoding='utf8').write(s)
+          if store != 'direct':
+              p = 'android/app/src/main/AndroidManifest.xml'
+              m = open(p, encoding='utf8').read()
+              extra = '<queries><package android:name="ir.mservices.market" /><package android:name="com.farsitel.bazaar" /></queries>'
+              if bazaar:
+                  extra += '<uses-permission android:name="com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR" />'
+              m = m.replace('</manifest>', extra + '</manifest>')
+              open(p, 'w', encoding='utf8').write(m)
           PY
-          test -f MyketPlugin.java
           D=android/app/src/main/java/com/argavan/faktor
-          cp MyketPlugin.java $D/MyketPlugin.java
-          cat > $D/MainActivity.java <<'JAVA'
+          test -f MyketPlugin.java
+          test -f StoreUtil.java
+          cp MyketPlugin.java StoreUtil.java $D/
+          REG="registerPlugin(MyketPlugin.class);"
+          if [ "$STORE" = "bazaar" ] || [ "$STORE" = "both" ]; then
+            test -f BazaarPlugin.java
+            cp BazaarPlugin.java $D/
+            REG="$REG registerPlugin(BazaarPlugin.class);"
+          fi
+          cat > $D/MainActivity.java <<JAVA
           package com.argavan.faktor;
 
           import android.os.Bundle;
@@ -102,7 +142,7 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(MyketPlugin.class);
+                  $REG
                   super.onCreate(savedInstanceState);
               }
           }
