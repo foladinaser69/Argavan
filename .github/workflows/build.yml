@@ -110,6 +110,8 @@ jobs:
           s = open(p, encoding='utf8').read()
           deps = "dependencies {\n    implementation 'ir.myket:billing:2.2'"
           if bazaar:
+              deps += "\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')"
+              deps += "\n    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'"
               deps += "\n    implementation 'com.github.cafebazaar.Poolakey:poolakey:2.2.0'"
           s = s.replace("dependencies {", deps, 1)
           s = re.sub(r"(\n[ \t]*versionName [^\n]*)", r"\1\n        manifestPlaceholders = [marketApplicationId: 'ir.mservices.market', marketBindAddress: 'ir.mservices.market.InAppBillingService.BIND', marketPermission: 'ir.mservices.market.BILLING']", s, count=1)
@@ -185,8 +187,16 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          set -o pipefail
-          ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee ../build.log
+          set +e
+          ./gradlew assembleDebug --no-daemon --console=plain --warning-mode none > ../build.log 2>&1
+          rc=$?
+          set -e
+          echo "gradle exit code: $rc"
+          if [ "$rc" -ne 0 ]; then
+            echo "=============== LAST 150 LINES OF BUILD LOG ==============="
+            tail -n 150 ../build.log
+            exit "$rc"
+          fi
 
       - name: Show build errors
         if: failure()
@@ -195,10 +205,18 @@ jobs:
             {
               echo '## Build errors'
               echo '```'
-              grep -E -B1 -A4 "error:|What went wrong|Could not|Duplicate|Unresolved|cannot find symbol|FAILED" build.log | head -80
+              grep -E -B2 -A6 "error:|What went wrong|Could not|Duplicate class|Unresolved|cannot find symbol|does not exist|Execution failed|FAILED" build.log | head -150
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Upload full build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Build-Log
+          path: build.log
+          if-no-files-found: ignore
 
       - name: Collect APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Argavan.apk
