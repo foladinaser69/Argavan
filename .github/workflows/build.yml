@@ -205,9 +205,11 @@ jobs:
             {
               echo '## Build errors'
               echo '```'
-              grep -E -B2 -A6 "error:|What went wrong|Could not|Duplicate class|Unresolved|cannot find symbol|does not exist|Execution failed|FAILED" build.log | head -150
+              awk '/\* What went wrong:/{f=1} f{print} /\* Try:/{exit}' build.log | head -40
+              echo '--- error lines ---'
+              grep -E "error:|Duplicate class|cannot find symbol|package .* does not exist|Could not resolve|Could not find" build.log | sort -u | head -30
               echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Upload full build log
