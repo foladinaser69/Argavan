@@ -94,6 +94,7 @@ textarea{min-height:70px}button{font:inherit}
 .hero.cp{padding:12px 14px 14px;border-radius:0 0 20px 20px}.hero.cp .hr1 b{font-size:17px}.hero.cp .hbn{padding:6px 11px;font-size:12px;border-radius:10px}.dchip{background:#ffffff2e;color:#fff;border-radius:10px;padding:6px 11px;font-size:12px;white-space:nowrap}.dchip.dk{background:var(--c);color:var(--t);border:1px solid var(--l)}
 @media print{.nv{display:none!important}.a4w>div{width:auto!important;height:auto!important}.a4w .sh{position:static!important}}
 .sec{padding:32px 14px 18px}.gr{gap:24px 8px;padding:0}.gr2{gap:0 18px}.tl{padding:0 2px;gap:9px}.tl b{display:block;min-height:36px;line-height:1.5;font-size:12px}.ti{width:64px;height:64px;flex:none}.ti.s{width:38px;height:38px}.dr2{padding:13px 8px}
+.gr2 .dr2:not(.rp):last-child{border-bottom:1px solid var(--l)}
 
 @media screen{
 :root{--bg:#f3f4fa;--c:#fff;--t:#1c2030;--m:#7a8096;--p:#6366f1;--p2:#7c3aed;--b:#6366f1;--r:#ef4444;--g:#10b981;--o:#f59e0b;--l:#e8eaf3;--fs:14px;--sh:0 4px 16px rgba(40,45,90,.07)}
@@ -195,10 +196,23 @@ button,.ro,.tgr,.ah,.sdi{touch-action:manipulation}
 
 .sh .brand{position:absolute;bottom:26px;right:40px;margin:0;font-size:8px;color:#555;direction:rtl}
 @media print{.sh .brand{position:static!important;margin-top:20px;text-align:right}}
+
+/* یکسان‌سازی فاصلهٔ متن و دکمه‌ها در داشبورد */
+:root{--dg:10px}
+.hr1>span{gap:var(--dg)!important}
+.tl{gap:var(--dg)}
+.tl b{min-height:36px;line-height:1.5}
+.dr2{gap:var(--dg);padding:13px 8px}
+.dr2.rp{padding:13px 8px;margin:5px 0}
+.gr{gap:24px var(--dg)}
+.gr2{gap:0 var(--dg)}
+#dr>div{display:flex;flex-direction:column}
+#mn{flex:none}
+#vf{margin-top:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--l);color:var(--m);font-size:12px;line-height:2;text-align:center}
 </style></head><body>
 <header><button id="hb"></button><span id="ti"></span><span id="ha"></span></header>
 <main id="m"></main><button class="fab" id="fab">+</button>
-<div id="dr" onclick="this.classList.remove('on')"><div onclick="event.stopPropagation()"><h2 id="bn"></h2><span id="mn"></span></div></div>
+<div id="dr" onclick="this.classList.remove('on')"><div onclick="event.stopPropagation()"><h2 id="bn"></h2><span id="mn"></span><div id="vf"></div></div></div>
 <div id="sd" onclick="sdX()"><div class="sdl"></div></div><div id="md"></div><div id="ts"></div>
 
 
@@ -242,7 +256,7 @@ $('#ti').textContent=V=='pv'?'فاکتور شماره #'+fn((S.iv.find(x=>x.id==
 $('#ha').innerHTML=V=='ie'?'<button class="lk" onclick="saveMenu()">ذخیره</button>':V=='it'?'<button class="lk" onclick="saveItem()">ذخیره</button>':'';
 $('#fab').style.display=['inv','cus','pay','prod','bk','prj','gx'].includes(V)?'flex':'none';$('#fab').style.bottom=(V=='inv'||['cus','prod','bk'].includes(V))?'calc(84px + env(safe-area-inset-bottom,0px))':'';
 $('#bn').innerHTML=accHdr();
-$('#mn').innerHTML=MENU.filter(m=>menuOn(m[0])).map(m=>`<a class="${(m[0]==V||(V=='gx'&&A==m[0]))?'on':''}" onclick="goM('${m[0]}')">${mIc(m[0])}<span>${m[1]}</span></a>`).join('');
+$('#mn').innerHTML=MENU.filter(m=>menuOn(m[0])).map(m=>`<a class="${(m[0]==V||(V=='gx'&&A==m[0]))?'on':''}" onclick="goM('${m[0]}')">${mIc(m[0])}<span>${m[1]}</span></a>`).join('');{const SN={myket:'مایکت',github:'گیت‌هاب',bazaar:'بازار',play:'گوگل پلی'}[LIC.store];$('#vf').innerHTML='<div>نسخهٔ برنامه '+fn(APP_VER)+'</div>'+(SN?'<div>دانلود از '+SN+'</div>':'')}
 $('#m').innerHTML=VW[V]()+(V=='pv'||V=='rp'?'<div class="bb nochrome" style="justify-content:center;gap:28px;padding:6px 16px calc(6px + env(safe-area-inset-bottom,0px))"><button class="lk" onclick="svAs(\'img\')">'+SVI.img+'</button><button class="lk" onclick="svAs(\'pdf\')">'+SVI.pdf+'</button>'+(V=='rp'?'<button class="lk" id="xlb" onclick="svAs(\'xls\')">'+SVI.xls+'</button>':'')+'</div>':['follow','cus','prod','bk'].includes(V)?NBR():'');if(V=='pv'){qr();fitA4()}$('#m').style.overflowX=V=='rp'?'auto':'';$('#m').style.touchAction=V=='rp'?'pan-x pan-y':'';if(V=='rp'){const r=document.querySelector('.rs');if(r)r.style.zoom=Math.min(1,($('#m').clientWidth-12)/794)*ZM}if(V=='sg')sgInit();iconize()}
 function FABI(){const I=(l,ic,c,a)=>[l,ic,c,a];return({
 inv:[I('فاکتور فروش',['doc','bUp'],'v',()=>newInvT('sale')),I('فاکتور خرید',['doc','bDn'],'g',()=>newInvT('buy')),I('پیش‌فاکتور',['doc'],'o',()=>newInvT('pre')),I('برگشت از فروش',['swap'],'p',()=>newInvT('sret')),I('برگشت به خرید',['swap'],'y',()=>newInvT('bret'))],
@@ -589,7 +603,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 setTimeout(()=>{let l='';try{l=localStorage.getItem('fa-ab')||''}catch(e){}if(S.st.ab!==false&&!l.endsWith('|'+abName()))autoBackup()},4000)})();
 
 /* ============ LICENSE / TRIAL ============ */
-const APP_VER='2.2';
+const APP_BUILD=22; /* با هر نسخهٔ جدید فقط این عدد را ۱ واحد زیاد کنید: ۲۲ ← ۲٫۲ ، ۲۹ ← ۲٫۹ ، ۳۰ ← ۳٫۰ */
+const APP_VER=Math.floor(APP_BUILD/10)+'.'+APP_BUILD%10;
 const LIC={days:10,api:'',contact:'',store:'',myket:{sku:'full_version',key:'PASTE_MYKET_PUBLIC_KEY_HERE'},pub:{"kty":"EC","crv":"P-256","x":"FHlc2UmWm1SeVCFv__Zq45ZniftEIpR-feBRjmFP2Tg","y":"wOMyE0o8aqiuHAQxeRQ8t4lIpz1zTITH4eaTQHeG25c"}};
 var LS={mode:'trial',left:LIC.days,why:'',full:null,pending:false,_k:''},LICDEV='';
 const nid=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
