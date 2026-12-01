@@ -111,6 +111,14 @@ public class MyketPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void available(final PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("available", StoreUtil.isInstalled(getContext(), "ir.mservices.market"));
+        o.put("installer", StoreUtil.installer(getContext()));
+        call.resolve(o);
+    }
+
     @Override
     protected void handleOnDestroy() {
         try { if (helper != null) helper.dispose(); } catch (Exception ignored) { }
