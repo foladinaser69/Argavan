@@ -55,6 +55,7 @@ jobs:
           STORE: ${{ github.event.inputs.store || 'direct' }}
           MYKET_KEY: ${{ vars.MYKET_KEY }}
           BAZAAR_KEY: ${{ vars.BAZAAR_KEY }}
+          RUN_NO: ${{ github.run_number }}
         run: |
           python3 - <<'PY'
           import os
@@ -68,6 +69,10 @@ jobs:
               raise SystemExit('ERROR: variable MYKET_KEY is not set (Settings > Secrets and variables > Actions > Variables)')
           if 'bazaar' in want and not bz:
               raise SystemExit('ERROR: variable BAZAAR_KEY is not set (Settings > Secrets and variables > Actions > Variables)')
+          oldv = "const APP_VER=Math.floor(APP_BUILD/10)+'.'+APP_BUILD%10;"
+          if oldv not in s:
+              raise SystemExit('ERROR: APP_VER line not found in index.html')
+          s = s.replace(oldv, "const APP_VER='2." + os.environ.get('RUN_NO', '0') + "';", 1)
           old = "stores:['myket','bazaar']"
           if old not in s:
               raise SystemExit('ERROR: index.html is old (stores list not found) - upload the new index.html')
@@ -257,7 +262,7 @@ jobs:
       - name: Configure app
         run: |
           sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />' android/app/src/main/AndroidManifest.xml
-          sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/;s/versionName \"1.0\"/versionName \"1.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
+          sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/;s/versionName \"1.0\"/versionName \"2.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
 
       - name: Signing key
         run: |
