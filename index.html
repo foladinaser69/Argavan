@@ -206,7 +206,7 @@ button,.ro,.tgr,.ah,.sdi{touch-action:manipulation}
 .dr2.rp{padding:13px 8px;margin:5px 0}
 .gr{gap:24px var(--dg)}
 .gr2{gap:0 var(--dg)}
-#dr>div{display:flex;flex-direction:column}
+#dr>div{display:flex;flex-direction:column}@keyframes drin{from{transform:translateX(100%)}to{transform:none}}#dr.an>div{animation:drin .2s ease-out}
 #mn{flex:none}
 #vf{margin-top:auto;padding:12px 10px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--l);color:var(--t);font-size:13px;font-weight:700;line-height:1.6;text-align:center;white-space:nowrap}
 </style></head><body>
@@ -252,7 +252,7 @@ let V='follow',A=null,D=null,Q='',F='all',RT='sum',RF='',RTo='',RC=0,GXT='all',G
 const MENU=[['follow','داشبورد'],['rep','گزارشات'],['cus','مشتری ها'],['inv','فاکتور ها'],['pay','دریافت و پرداخت'],['prod','کالا ها'],['prj','مدیریت پروژه ها'],['bk','بانک ها'],['gx','درآمد و هزینه'],['acct','حساب کاربری'],['set','تنظیمات'],['about','درباره ما']];
 function go(v,a,rep){if(v=='pv'||v=='rp'){ZM=1;XF='pdf';XL=null}if(rep)NAV.pop();if(NAV.length&&NAV[NAV.length-1].V==v)NAV.pop();NAV.push({V:v,A:a});V=v;A=a;$('#dr').classList.remove('on');draw();scrollTo(0,0)}
 function draw(){applyTheme();sdX();if(V=='prod'&&window.__pvv!='prod'){PG=0;PQ=''}window.__pvv=V;const ti={follow:'ارغوان',rep:'گزارشات',cus:'مشتری ها',cd:'صورتحساب مشتری',inv:'فاکتور ها',ie:D&&D.new?'فاکتور جدید':'ویرایش فاکتور',pv:'پیش نمایش فاکتور',it:IT&&IT.k>=0?'ویرایش آیتم':'آیتم جدید',fl:'جستجو فاکتور ها',sg:'ثبت امضا',bk:'بانک ها',bd:'جزئیات بانک',prj:'مدیریت پروژه ها',pd:'جزئیات پروژه',pi:'فاکتورهای پروژه',ex:EXD&&EXD.id?'ویرایش هزینه':'ثبت خرید / هزینه',rp:(RPV||{}).title,chk:'چک های دریافتی و پرداختی',dy:'گزارش روزانه',wh:'گزارشات انبار',as:'گزارش دارایی ها',pl:'سود و زیان',ip:'سود فاکتورها',gx:'درآمد و هزینه',ov:'نمای کلی',pay:'دریافت و پرداخت',prod:'کالا ها',set:'تنظیمات',about:'درباره ما',acct:'حساب کاربری'};
-$('#ti').textContent=V=='pv'?'فاکتور شماره #'+fn((S.iv.find(x=>x.id==A)||{}).no):ti[V];if(V=='follow')$('#ti').innerHTML='<span style="display:block;text-align:center;line-height:1.4">ارغوان<small style="display:block;font-size:10.5px;font-weight:400;color:var(--m)">مدیریت فاکتور، مشتری و حساب‌ها</small></span>';const bk=['cd','ie','pv','it','fl','sg','chk','bd','pd','pi','rp','ex','dy','wh','as','pl','ip','ov'].includes(V);$('#hb').textContent=bk?'←':'☰';$('#hb').style.order=bk?3:1;$('#ha').style.order=bk?1:3;$('#ti').style.order=2;$('#hb').onclick=bk?appBack:()=>$('#dr').classList.add('on');
+$('#ti').textContent=V=='pv'?'فاکتور شماره #'+fn((S.iv.find(x=>x.id==A)||{}).no):ti[V];if(V=='follow')$('#ti').innerHTML='<span style="display:block;text-align:center;line-height:1.4">ارغوان<small style="display:block;font-size:10.5px;font-weight:400;color:var(--m)">مدیریت فاکتور، مشتری و حساب‌ها</small></span>';const bk=['cd','ie','pv','it','fl','sg','chk','bd','pd','pi','rp','ex','dy','wh','as','pl','ip','ov'].includes(V);$('#hb').textContent=bk?'←':'☰';$('#hb').style.order=bk?3:1;$('#ha').style.order=bk?1:3;$('#ti').style.order=2;$('#hb').onclick=bk?appBack:()=>{const d=$('#dr');d.classList.add('on','an');setTimeout(()=>d.classList.remove('an'),260)};
 $('#ha').innerHTML=V=='ie'?'<button class="lk" onclick="saveMenu()">ذخیره</button>':V=='it'?'<button class="lk" onclick="saveItem()">ذخیره</button>':'';
 $('#fab').style.display=['inv','cus','pay','prod','bk','prj','gx'].includes(V)?'flex':'none';$('#fab').style.bottom=(V=='inv'||['cus','prod','bk'].includes(V))?'calc(84px + env(safe-area-inset-bottom,0px))':'';
 $('#bn').innerHTML=accHdr();
@@ -345,6 +345,23 @@ function zSet(z,cx,cy){z=Math.max(.5,Math.min(4,z));if(Math.abs(z-ZM)<.0005)retu
 document.addEventListener('touchstart',e=>{if(e.touches.length==2&&ok(e)){d0=ds(e.touches);z0=ZM}else d0=0},{passive:true});
 document.addEventListener('touchmove',e=>{if(d0&&e.touches.length==2){const t=e.touches;zSet(z0*ds(t)/d0,(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2)}},{passive:true});
 document.addEventListener('touchend',e=>{if(e.touches.length<2)d0=0},{passive:true})})();
+/* منوی ☰ با دست هماهنگ است: از لبهٔ راست بکشید تا همراه انگشت بیاید؛ بیشتر از نیمه یا حرکت سریع = کامل باز می‌شود، کمتر = برمی‌گردد. وقتی باز است با کشیدن به راست همان‌طور بسته می‌شود */
+(function(){const EDGE=30,SLOP=10;let sx=0,sy=0,mode=0,drag=0,W=0,off=0,lx=0,lt=0,vx=0,lastDrag=0;
+const dr=()=>$('#dr'),pn=()=>$('#dr>div'),isOpen=()=>dr()&&dr().classList.contains('on'),
+blocked=()=>window.__lk||($('#md')&&$('#md').classList.contains('on'))||($('#dpm')&&$('#dpm').style.display=='block'),
+canOpen=()=>$('#hb')&&$('#hb').textContent=='☰';
+function paint(o){off=Math.max(0,Math.min(W,o));pn().style.transform='translateX('+off+'px)';dr().style.background='rgba(0,0,0,'+(0.4*(1-off/W)).toFixed(3)+')'}
+function begin(){const d=dr();d.classList.add('on','dg');pn().style.transition='none';d.style.transition='none';W=pn().offsetWidth||300;drag=1}
+function finish(){if(!drag)return;drag=0;lastDrag=Date.now();const d=dr(),P=pn();let open=off<W/2;if(vx<-.5)open=true;else if(vx>.5)open=false;
+P.style.transition='transform .2s ease-out';d.style.transition='background .2s ease-out';P.style.transform='translateX('+(open?0:W)+'px)';d.style.background='rgba(0,0,0,'+(open?0.4:0)+')';
+setTimeout(()=>{if(!open)d.classList.remove('on');d.classList.remove('dg');P.style.transition=P.style.transform='';d.style.transition=d.style.background=''},210)}
+document.addEventListener('touchstart',e=>{mode=0;if(drag){return}if(e.touches.length!=1||blocked())return;const t=e.touches[0];sx=lx=t.clientX;sy=t.clientY;lt=Date.now();vx=0;if(isOpen())mode=2;else if(sx>=innerWidth-EDGE&&canOpen())mode=1},{passive:true});
+document.addEventListener('touchmove',e=>{if(!mode||e.touches.length!=1)return;const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy,n=Date.now();
+if(!drag){if(Math.abs(dx)<SLOP||Math.abs(dx)<Math.abs(dy)*1.2)return;if(mode==1&&dx<0){begin();}else if(mode==2&&dx>0){begin()}else return}
+if(n>lt){vx=(t.clientX-lx)/(n-lt);lx=t.clientX;lt=n}
+paint(mode==1?W+dx:dx);if(e.cancelable)e.preventDefault()},{passive:false});
+document.addEventListener('touchend',()=>{finish();mode=0},{passive:true});document.addEventListener('touchcancel',()=>{finish();mode=0},{passive:true});
+document.addEventListener('click',e=>{if(Date.now()-lastDrag<400&&e.target.closest&&e.target.closest('#dr')){e.stopPropagation();e.preventDefault()}},true)})();
 const BD=(g,d,l)=>`<span style="display:flex;width:26px;height:26px;border-radius:9px;align-items:center;justify-content:center;margin:0 auto;background:${g};box-shadow:0 3px 8px rgba(0,0,0,.2)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span><span style="display:block;font:700 9px/1.2 Tahoma,sans-serif;margin-top:2px;color:var(--t);direction:ltr">${l}</span>`,
 DOCP='<path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5',
 SVI={img:BD('linear-gradient(135deg,#0ea5e9,#6366f1)','<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/>','Image'),pdf:BD('linear-gradient(135deg,#ef4444,#f97316)',DOCP+'M8.5 13.5h7M8.5 17h5"/>','PDF'),xls:BD('linear-gradient(135deg,#22c55e,#059669)',DOCP+'M9 12l5 6M14 12l-5 6"/>','Excel'),exp:BD('linear-gradient(135deg,#8b5cf6,#6366f1)','<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>','Export')};
