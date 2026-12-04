@@ -441,10 +441,41 @@ jobs:
           name: Argavan-${{ matrix.store }}-APK
           path: ${{ env.OUT }}
 
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
+  release:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          tag_name: ${{ matrix.store }}-${{ env.VC }}
-          name: Argavan ${{ matrix.store }} 2.${{ env.VC }}
-          files: ${{ env.OUT }}
+          pattern: Argavan-*-APK
+          merge-multiple: true
+          path: apks
+
+      - name: List APKs
+        id: l
+        run: |
+          mkdir -p apks
+          ls -l apks
+          if ls apks/*.apk >/dev/null 2>&1; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Mark per-store version tags
+        if: ${{ steps.l.outputs.has == 'true' }}
+        run: |
+          for f in apks/*.apk; do
+            b=$(basename "$f" .apk)
+            t=$(echo "$b" | sed -E 's/^Argavan-(.*)-2\.([0-9]+)$/\1-\2/')
+            git tag "$t" 2>/dev/null || true
+            git push origin "$t" 2>/dev/null || true
+          done
+
+      - name: Publish one release with all APKs
+        if: ${{ steps.l.outputs.has == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Argavan build ${{ github.run_number }}
+          files: apks/*.apk
