@@ -4,21 +4,43 @@ on:
   workflow_dispatch:
     inputs:
       store:
-        description: 'نوع ساخت (myket = فقط مایکت و بدون چیزی از بازار، bazaar = فقط بازار و بدون چیزی از مایکت، both = هر دو در یک APK برای نصب مستقیم، direct = نسخه عادی بدون پرداخت فروشگاهی)'
+        description: 'نوع ساخت: all = دو APK جدا (مایکت و بازار)، myket، bazaar، both = یک APK مشترک، direct = بدون فروشگاه'
         type: choice
-        default: both
+        default: all
         options:
-          - both
+          - all
           - myket
           - bazaar
+          - both
           - direct
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.p.outputs.list }}
+    steps:
+      - id: p
+        run: |
+          s="${{ github.event.inputs.store || 'direct' }}"
+          if [ "$s" = "all" ]; then
+            echo 'list=["myket","bazaar"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "list=[\"$s\"]" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        store: ${{ fromJSON(needs.plan.outputs.list) }}
+    env:
+      STORE: ${{ matrix.store }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,12 +72,20 @@ jobs:
           open(p, 'w', encoding='utf8').write(s)
           PY
 
+      - name: Version numbers (separate per store)
+        run: |
+          last=$(git ls-remote --tags origin "refs/tags/${STORE}-*" | sed 's#.*refs/tags/##' | sed "s/^${STORE}-//" | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          if [ -z "$last" ]; then VC=$GITHUB_RUN_NUMBER; else VC=$((last+1)); fi
+          echo "VC=$VC" >> "$GITHUB_ENV"
+          echo "OUT=Argavan-${STORE}-2.${VC}.apk" >> "$GITHUB_ENV"
+          echo "store=$STORE versionCode=$VC file=Argavan-${STORE}-2.${VC}.apk"
+
       - name: Store settings
         env:
-          STORE: ${{ github.event.inputs.store || 'direct' }}
+          STORE: ${{ matrix.store }}
           MYKET_KEY: ${{ vars.MYKET_KEY }}
           BAZAAR_KEY: ${{ vars.BAZAAR_KEY }}
-          RUN_NO: ${{ github.run_number }}
+          RUN_NO: ${{ env.VC }}
         run: |
           python3 - <<'PY'
           import os
@@ -93,8 +123,29 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Store package id (separate app per store)
+        env:
+          MYKET_APP_ID: ${{ vars.MYKET_APP_ID }}
+          BAZAAR_APP_ID: ${{ vars.BAZAAR_APP_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          store = os.environ.get('STORE', 'direct')
+          appid = {
+              'bazaar': os.environ.get('BAZAAR_APP_ID', '').strip() or 'com.argavan.faktor.bazaar',
+              'myket': os.environ.get('MYKET_APP_ID', '').strip() or 'com.argavan.faktor',
+          }.get(store, 'com.argavan.faktor')
+          p = 'android/app/build.gradle'
+          s = open(p, encoding='utf8').read()
+          if not re.search(r'applicationId\s+"[^"]*"', s):
+              raise SystemExit('ERROR: applicationId not found in android/app/build.gradle')
+          s = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "' + appid + '"', s, count=1)
+          open(p, 'w', encoding='utf8').write(s)
+          print('store =', store, 'applicationId =', appid)
+          PY
+
       - name: Prepare Myket library without duplicate classes
-        if: ${{ github.event.inputs.store == 'both' }}
+        if: ${{ matrix.store == 'both' }}
         run: |
           python3 - <<'PY'
           import io, os, urllib.request, zipfile
@@ -155,7 +206,7 @@ jobs:
 
       - name: Add store billing
         env:
-          STORE: ${{ github.event.inputs.store || 'direct' }}
+          STORE: ${{ matrix.store }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -285,7 +336,7 @@ jobs:
       - name: Configure app
         run: |
           sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />' android/app/src/main/AndroidManifest.xml
-          sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/;s/versionName \"1.0\"/versionName \"2.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
+          sed -i "s/versionCode 1/versionCode $VC/;s/versionName \"1.0\"/versionName \"2.$VC\"/" android/app/build.gradle
 
       - name: Signing key
         run: |
@@ -339,28 +390,28 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Build-Log
+          name: Build-Log-${{ matrix.store }}
           path: build.log
           if-no-files-found: ignore
 
       - name: Collect APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Argavan.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "$OUT"
 
       - name: Verify signing key
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $BT/apksigner verify --print-certs Argavan.apk | tee cert.txt
+          $BT/apksigner verify --print-certs "$OUT" | tee cert.txt
           grep -qi "87fc30a0916700c6be376b05a29a96bde37dbb8aeff73d22f2753be17dc79702" cert.txt || (echo "ERROR: APK is not signed with the expected key" && exit 1)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Argavan-APK
-          path: Argavan.apk
+          name: Argavan-${{ matrix.store }}-APK
+          path: ${{ env.OUT }}
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         continue-on-error: true
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Argavan build ${{ github.run_number }}
-          files: Argavan.apk
+          tag_name: ${{ matrix.store }}-${{ env.VC }}
+          name: Argavan ${{ matrix.store }} 2.${{ env.VC }}
+          files: ${{ env.OUT }}
