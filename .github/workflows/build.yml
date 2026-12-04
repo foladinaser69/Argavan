@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       store:
-        description: 'نوع ساخت (both = یک APK برای مایکت و بازار، myket، bazaar، direct = نسخه عادی بدون پرداخت فروشگاهی)'
+        description: 'نوع ساخت (myket = فقط مایکت و بدون چیزی از بازار، bazaar = فقط بازار و بدون چیزی از مایکت، both = هر دو در یک APK برای نصب مستقیم، direct = نسخه عادی بدون پرداخت فروشگاهی)'
         type: choice
         default: both
         options:
@@ -94,7 +94,7 @@ jobs:
           npx cap sync android
 
       - name: Prepare Myket library without duplicate classes
-        if: ${{ github.event.inputs.store == 'bazaar' || github.event.inputs.store == 'both' }}
+        if: ${{ github.event.inputs.store == 'both' }}
         run: |
           python3 - <<'PY'
           import io, os, urllib.request, zipfile
@@ -160,46 +160,69 @@ jobs:
           python3 - <<'PY'
           import os, re
           store = os.environ.get('STORE', 'direct')
+          # myket lib: myket / both / direct (direct keeps old behaviour); NEVER in a bazaar-only build
+          myket = store != 'bazaar'
           bazaar = store in ('bazaar', 'both')
           p = 'android/build.gradle'
           s = open(p, encoding='utf8').read()
-          repos = "google()\n        maven { url 'https://maven.myket.ir' }"
+          repos = "google()"
+          if myket:
+              repos += "\n        maven { url 'https://maven.myket.ir' }"
           if bazaar:
               repos += "\n        maven { url 'https://jitpack.io' }"
           s = s.replace("google()", repos)
           open(p, 'w', encoding='utf8').write(s)
           p = 'android/app/build.gradle'
           s = open(p, encoding='utf8').read()
-          myket_dep = "implementation files('libs/myket-billing-2.2-stripped.aar')" if bazaar else "implementation 'ir.myket:billing:2.2'"
-          deps = "dependencies {\n    " + myket_dep
-          if bazaar:
-              for line in open('android/app/libs/myket-deps.txt', encoding='utf8').read().split():
-                  deps += "\n    implementation '" + line + "'"
+          deps = "dependencies {"
+          if myket:
+              if store == 'both':
+                  deps += "\n    implementation files('libs/myket-billing-2.2-stripped.aar')"
+                  for line in open('android/app/libs/myket-deps.txt', encoding='utf8').read().split():
+                      deps += "\n    implementation '" + line + "'"
+              else:
+                  deps += "\n    implementation 'ir.myket:billing:2.2'"
           if bazaar:
               deps += "\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')"
               deps += "\n    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'"
               deps += "\n    implementation 'com.github.cafebazaar.Poolakey:poolakey:2.2.0'"
           s = s.replace("dependencies {", deps, 1)
-          s = re.sub(r"(\n[ \t]*versionName [^\n]*)", r"\1\n        manifestPlaceholders = [marketApplicationId: 'ir.mservices.market', marketBindAddress: 'ir.mservices.market.InAppBillingService.BIND', marketPermission: 'ir.mservices.market.BILLING']", s, count=1)
+          if myket:
+              s = re.sub(r"(\n[ \t]*versionName [^\n]*)", r"\1\n        manifestPlaceholders = [marketApplicationId: 'ir.mservices.market', marketBindAddress: 'ir.mservices.market.InAppBillingService.BIND', marketPermission: 'ir.mservices.market.BILLING']", s, count=1)
           open(p, 'w', encoding='utf8').write(s)
           if store != 'direct':
               p = 'android/app/src/main/AndroidManifest.xml'
               m = open(p, encoding='utf8').read()
-              extra = '<queries><package android:name="ir.mservices.market" /><package android:name="com.farsitel.bazaar" /></queries>'
+              extra = '<queries>'
+              if myket:
+                  extra += '<package android:name="ir.mservices.market" />'
+              if bazaar:
+                  extra += '<package android:name="com.farsitel.bazaar" />'
+              extra += '</queries>'
               if bazaar:
                   extra += '<uses-permission android:name="com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR" />'
               m = m.replace('</manifest>', extra + '</manifest>')
               open(p, 'w', encoding='utf8').write(m)
           PY
           D=android/app/src/main/java/com/argavan/faktor
-          test -f MyketPlugin.java
           test -f StoreUtil.java
-          cp MyketPlugin.java StoreUtil.java $D/
-          REG="registerPlugin(MyketPlugin.class);"
+          cp StoreUtil.java $D/
+          REG=""
+          if [ "$STORE" != "bazaar" ]; then
+            test -f MyketPlugin.java
+            cp MyketPlugin.java $D/
+            REG="$REG registerPlugin(MyketPlugin.class);"
+          fi
           if [ "$STORE" = "bazaar" ] || [ "$STORE" = "both" ]; then
             test -f BazaarPlugin.java
             cp BazaarPlugin.java $D/
             REG="$REG registerPlugin(BazaarPlugin.class);"
+          fi
+          if [ "$STORE" = "bazaar" ] && grep -qiE "myket|mservices" StoreUtil.java; then
+            echo "::warning::StoreUtil.java mentions Myket - it may fail to compile in a bazaar-only build"
+          fi
+          if [ "$STORE" = "myket" ] && grep -qiE "bazaar|poolakey" StoreUtil.java; then
+            echo "::warning::StoreUtil.java mentions Bazaar - it may fail to compile in a myket-only build"
           fi
           cat > $D/MainActivity.java <<JAVA
           package com.argavan.faktor;
