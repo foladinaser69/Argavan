@@ -207,6 +207,8 @@ jobs:
       - name: Add store billing
         env:
           STORE: ${{ matrix.store }}
+          MYKET_APP_ID: ${{ vars.MYKET_APP_ID }}
+          BAZAAR_APP_ID: ${{ vars.BAZAAR_APP_ID }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -275,6 +277,18 @@ jobs:
           if [ "$STORE" = "myket" ] && grep -qiE "bazaar|poolakey" StoreUtil.java; then
             echo "::warning::StoreUtil.java mentions Bazaar - it may fail to compile in a myket-only build"
           fi
+          MY_ID="${MYKET_APP_ID:-com.argavan.faktor}"
+          BZ_ID="${BAZAAR_APP_ID:-com.argavan.faktor.bazaar}"
+          OTHER_ID=""
+          if [ "$STORE" = "myket" ]; then OTHER_ID="$BZ_ID"; fi
+          if [ "$STORE" = "bazaar" ]; then OTHER_ID="$MY_ID"; fi
+          if [ "$STORE" = "myket" ] && [ "$OTHER_ID" = "$MY_ID" ]; then OTHER_ID=""; fi
+          if [ "$STORE" = "bazaar" ] && [ "$OTHER_ID" = "$BZ_ID" ]; then OTHER_ID=""; fi
+          echo "other-store package to block: '$OTHER_ID'"
+          if [ -n "$OTHER_ID" ]; then
+            sed -i "s#</queries>#<package android:name=\"$OTHER_ID\" /></queries>#" android/app/src/main/AndroidManifest.xml
+            grep -q "$OTHER_ID" android/app/src/main/AndroidManifest.xml
+          fi
           cat > $D/MainActivity.java <<JAVA
           package com.argavan.faktor;
 
@@ -287,6 +301,8 @@ jobs:
           import java.io.FileOutputStream;
 
           public class MainActivity extends BridgeActivity {
+              private static final String OTHER = "$OTHER_ID";
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   final File crashFile = new File(getFilesDir(), "last_crash.txt");
@@ -299,7 +315,24 @@ jobs:
                   });
                   $REG
                   super.onCreate(savedInstanceState);
+                  if (blockIfOtherInstalled()) return;
                   showLastCrash(crashFile);
+              }
+
+              private boolean blockIfOtherInstalled() {
+                  try {
+                      if (OTHER.isEmpty() || !StoreUtil.isInstalled(this, OTHER)) return false;
+                      try { getBridge().getWebView().setVisibility(android.view.View.INVISIBLE); } catch (Throwable ignored) { }
+                      new AlertDialog.Builder(this)
+                          .setTitle("نسخهٔ دیگر نصب است")
+                          .setMessage("نسخهٔ دیگری از ارغوان (مایکت یا بازار) روی این گوشی نصب است. برای جلوگیری از تداخل، یکی از آن‌ها را حذف کنید و دوباره وارد شوید.")
+                          .setCancelable(false)
+                          .setPositiveButton("خروج", (d, w) -> finishAndRemoveTask())
+                          .show();
+                      return true;
+                  } catch (Throwable ignored) {
+                      return false;
+                  }
               }
 
               private void showLastCrash(final File f) {
