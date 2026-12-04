@@ -317,6 +317,41 @@ jobs:
                   super.onCreate(savedInstanceState);
                   if (blockIfOtherInstalled()) return;
                   showLastCrash(crashFile);
+                  askStorageAccess();
+              }
+
+              private void askStorageAccess() {
+                  try {
+                      if (android.os.Build.VERSION.SDK_INT >= 30) {
+                          if (android.os.Environment.isExternalStorageManager()) return;
+                      } else if (android.os.Build.VERSION.SDK_INT >= 23) {
+                          if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+                      } else {
+                          return;
+                      }
+                      new AlertDialog.Builder(this)
+                          .setTitle("اجازهٔ دسترسی به حافظه")
+                          .setMessage("برای پشتیبان‌گیری خودکار و بازیابی اطلاعات (حتی بعد از نصب دوبارهٔ برنامه) باید دسترسی به فایل‌ها را فعال کنید. در صفحهٔ بعد، گزینهٔ دسترسی را روشن کنید و برگردید.")
+                          .setCancelable(false)
+                          .setPositiveButton("اجازه می‌دهم", (d, w) -> openStorageAccess())
+                          .setNegativeButton("بعداً", null)
+                          .show();
+                  } catch (Throwable ignored) { }
+              }
+
+              private void openStorageAccess() {
+                  try {
+                      if (android.os.Build.VERSION.SDK_INT >= 30) {
+                          try {
+                              android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + getPackageName()));
+                              startActivity(i);
+                          } catch (Throwable e) {
+                              startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                          }
+                      } else {
+                          requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE}, 7301);
+                      }
+                  } catch (Throwable ignored) { }
               }
 
               private boolean blockIfOtherInstalled() {
@@ -369,9 +404,9 @@ jobs:
       - name: Configure app
         run: |
           M=android/app/src/main/AndroidManifest.xml
-          sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />' $M
+          sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />' $M
           sed -i '0,/<application/s//<application android:requestLegacyExternalStorage="true"/' $M
-          grep -q 'WRITE_EXTERNAL_STORAGE' $M && grep -q 'READ_EXTERNAL_STORAGE' $M && grep -q 'requestLegacyExternalStorage' $M || { echo "ERROR: storage permissions were not added to manifest"; exit 1; }
+          grep -q 'WRITE_EXTERNAL_STORAGE' $M && grep -q 'READ_EXTERNAL_STORAGE' $M && grep -q 'MANAGE_EXTERNAL_STORAGE' $M && grep -q 'requestLegacyExternalStorage' $M || { echo "ERROR: storage permissions were not added to manifest"; exit 1; }
           sed -i "s/versionCode 1/versionCode $VC/;s/versionName \"1.0\"/versionName \"2.$VC\"/" android/app/build.gradle
 
       - name: Signing key
