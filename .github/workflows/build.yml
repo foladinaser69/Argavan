@@ -368,7 +368,10 @@ jobs:
 
       - name: Configure app
         run: |
-          sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />' android/app/src/main/AndroidManifest.xml
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />' $M
+          sed -i '0,/<application/s//<application android:requestLegacyExternalStorage="true"/' $M
+          grep -q 'WRITE_EXTERNAL_STORAGE' $M && grep -q 'READ_EXTERNAL_STORAGE' $M && grep -q 'requestLegacyExternalStorage' $M || { echo "ERROR: storage permissions were not added to manifest"; exit 1; }
           sed -i "s/versionCode 1/versionCode $VC/;s/versionName \"1.0\"/versionName \"2.$VC\"/" android/app/build.gradle
 
       - name: Signing key
